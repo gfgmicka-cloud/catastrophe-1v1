@@ -48,7 +48,7 @@
   .lifefill.low { background:linear-gradient(90deg,#ff4757,#ff9f43); }
   .pscore { font-size:clamp(11px,2.6vw,14px); font-weight:700; opacity:.95; }
 
-  #banner { position:absolute; bottom:24%; left:50%; transform:translateX(-50%); width:max-content; max-width:94vw;
+  #banner { position:absolute; bottom:32%; left:50%; transform:translateX(-50%); width:max-content; max-width:94vw;
     background:rgba(12,10,34,.62); backdrop-filter:blur(8px); border-radius:999px; padding:9px 20px;
     font-size:clamp(14px,3.4vw,20px); font-weight:800; text-align:center; opacity:0; transition:opacity .3s;
     text-shadow:0 2px 8px rgba(0,0,0,.6); }
@@ -81,6 +81,26 @@
   #btn-mute { position:absolute; right:10px; bottom:calc(112px + env(safe-area-inset-bottom)); pointer-events:auto;
     width:46px; height:46px; border-radius:50%; border:2px solid rgba(255,255,255,.4);
     background:rgba(14,12,40,.6); color:#fff; font-size:20px; cursor:pointer; }
+  #crosshair { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    font-size:26px; font-weight:300; color:#fff; text-shadow:0 0 6px #000,0 0 3px #000; opacity:.95; }
+  #btn-view { position:absolute; right:10px; top:calc(104px + env(safe-area-inset-top)); pointer-events:auto;
+    border:2px solid rgba(255,255,255,.4); background:rgba(14,12,40,.62); color:#fff; border-radius:999px;
+    padding:8px 13px; font-family:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+  /* Contrôles tactiles (mobile/tablette) */
+  #touch-ui { display:none; }
+  body.touch #hud:not(.hidden) #touch-ui { display:block; }
+  #joy { position:absolute; left:16px; bottom:calc(126px + env(safe-area-inset-bottom));
+    width:124px; height:124px; border-radius:50%; pointer-events:auto; touch-action:none;
+    background:rgba(14,12,40,.42); border:2px solid rgba(255,255,255,.4); }
+  #joy-knob { position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
+    transform:translate(-50%,-50%); background:rgba(255,255,255,.55); border:2px solid #fff; }
+  #touch-btns { position:absolute; right:14px; bottom:calc(118px + env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:10px; align-items:flex-end; }
+  .touch-btn { pointer-events:auto; touch-action:none; border:2px solid rgba(255,255,255,.5);
+    background:rgba(14,12,40,.62); color:#fff; border-radius:999px; font-family:inherit;
+    font-size:14px; font-weight:900; padding:14px 18px; min-width:104px; cursor:pointer; }
+  .touch-btn:active { background:rgba(255,211,42,.55); }
+  .touch-btn.off { opacity:.38; }
 
   /* ---------- Menu / panneaux ---------- */
   .overlay { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
@@ -127,8 +147,11 @@
     #budget { min-width:66px; padding:4px 8px; } #budget-val { font-size:21px; }
     #topbar { top:calc(84px + env(safe-area-inset-top)); }
     #timer { font-size:40px; }
-    #hint { bottom:calc(98px + env(safe-area-inset-bottom)); }
+    #hint { bottom:calc(98px + env(safe-area-inset-bottom)); font-size:11px; }
     #btn-mute { bottom:calc(98px + env(safe-area-inset-bottom)); }
+    body.touch #hint { bottom:calc(262px + env(safe-area-inset-bottom)); left:12px; transform:none; max-width:56vw; }
+    body.touch #btn-mute { bottom:auto; top:calc(148px + env(safe-area-inset-top)); }
+    #btn-view { top:calc(96px + env(safe-area-inset-top)); left:8px; right:auto; }
   }
 </style>
 </head>
@@ -151,7 +174,17 @@
   </div>
   <div id="alert"><div id="alert-title">⚠️ ALERTE</div><div id="alert-sub"></div></div>
   <div id="banner"></div>
-  <div id="hint" class="hidden">👆 Touche ta parcelle pour poser un bloc · glisse pour tourner la caméra</div>
+  <div id="crosshair" class="hidden">+</div>
+  <button id="btn-view" title="Changer de vue (V)">👁️ 1re personne</button>
+  <div id="hint" class="hidden">ZQSD bouger · souris regarder · clic poser · clic droit/F effacer · Espace sauter · 1/2/3 matériau</div>
+  <div id="touch-ui">
+    <div id="joy"><div id="joy-knob"></div></div>
+    <div id="touch-btns">
+      <button class="touch-btn" id="btn-jump">⬆️ SAUT</button>
+      <button class="touch-btn" id="btn-place">🧱 POSER</button>
+      <button class="touch-btn" id="btn-erase-touch">⛏️ EFFACER</button>
+    </div>
+  </div>
   <button id="btn-mute" title="Son">🔊</button>
   <div id="buildbar" class="hidden">
     <div id="budget"><div class="blabel">BUDGET</div><div id="budget-val">130</div></div>
@@ -176,8 +209,9 @@
     </div>
     <button class="btn btn-solo" id="btn-solo">🤖 Solo contre l'IA</button>
     <div id="menu-msg"></div>
-    <p class="howto">🏗️ Pose des blocs autour de ton personnage : <b>murs + toit</b> pour le protéger.
-    🪵 Bois pas cher, 🪨 pierre solide, 🧱 béton ultra-résistant — mais ton budget est limité !
+    <p class="howto">👁️ <b>Vue première personne</b> : déplace-toi (<b>ZQSD</b> / joystick), saute (<b>Espace</b>),
+    regarde à la souris, <b>clic</b> pour poser le bloc visé, <b>clic droit / F</b> pour effacer, <b>1/2/3</b> pour le matériau.
+    🏗️ Construis <b>murs + toit</b> et <b>mets-toi à l'abri dedans</b> avant la catastrophe : ta vie dépend de l'endroit où tu te tiens !
     ❤️ Score = vie restante + blocs survivants, sur <b>3 manches</b>.</p>
   </div>
 </div>
@@ -220,7 +254,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 "use strict";
-const DESIGN_VERSION = "catastrophe-v1";
+const DESIGN_VERSION = "catastrophe-v1.1";
 
 /* ================================================================
    SURVIE CATASTROPHE — 1 contre 1
@@ -274,7 +308,7 @@ function makeCode() {
 }
 
 /* ---------- Cœur déterministe : dégâts, vie, score (pur) ---------- */
-function computeOutcome(cells, disaster, seed, round, plot) {
+function computeOutcome(cells, disaster, seed, round, plot, pos) {
   // cells: [[x,y,z,mat],...]  ->  {dmg:Map key->dégâts, destroyed:Set, life, score, survivors, protection}
   const rng = mulberry(hashSeed(seed, round, plot, disaster.length * 7 + disaster.charCodeAt(0)));
   const blocks = new Map();
@@ -346,18 +380,23 @@ function computeOutcome(cells, disaster, seed, round, plot) {
     }
   }
 
-  // Protection du personnage (au centre 3,3)
+  // Protection du personnage, selon la case où il se tient à la fin de la
+  // construction (pos = [cx, cz, niveau] en cases, défaut centre au sol).
+  const pcx = clamp(Math.round(pos ? pos[0] : 3), 0, GRID - 1);
+  const pcz = clamp(Math.round(pos ? pos[1] : 3), 0, GRID - 1);
+  const pcy = clamp(Math.floor(pos ? pos[2] : 0), 0, MAXY - 1);
   const at = (x, y, z) => blocks.get(key3(x, y, z));
   let wall = 0, front = 0, frontN = 0;
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
     if (!dx && !dz) continue;
-    const b0 = at(3 + dx, 0, 3 + dz), b1 = at(3 + dx, 1, 3 + dz), b2 = at(3 + dx, 2, 3 + dz);
+    const b0 = at(pcx + dx, pcy, pcz + dz), b1 = at(pcx + dx, pcy + 1, pcz + dz),
+          b2 = at(pcx + dx, pcy + 2, pcz + dz);
     const cover = (b0 ? 0.48 : 0) + (b1 ? 0.4 : 0) + (b2 ? 0.12 : 0);
     const matF = b0 ? clamp(0.5 + b0.hp / 160, 0.5, 1.2) : 0;
     wall += cover * matF / 8;
     if (dz < 0) { front += cover * matF / 3; frontN++; }
   }
-  const roofB = at(3, 2, 3) || at(3, 3, 3);
+  const roofB = at(pcx, pcy + 2, pcz) || at(pcx, pcy + 3, pcz);
   const roof = roofB ? clamp(0.55 + roofB.hp / 150, 0.55, 1.25) : 0;
   let protection;
   if (disaster === "tsunami") protection = 0.58 * front + 0.27 * wall + 0.15 * roof;
@@ -372,7 +411,7 @@ function computeOutcome(cells, disaster, seed, round, plot) {
   let wallsDown = 0;
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
     if (!dx && !dz) continue;
-    const b0 = at(3 + dx, 0, 3 + dz);
+    const b0 = at(pcx + dx, pcy, pcz + dz);
     if (b0 && destroyed.has(key3(b0.x, b0.y, b0.z))) wallsDown++;
   }
   collapse += wallsDown * 1.2;
@@ -405,6 +444,8 @@ const state = {
   life: [100, 100], totals: [0, 0], roundScores: [[], []],
   outcomes: [null, null], outcomeKey: "", outcomeRound: -1, outcomeCells: null, roundCells: {},
   aiPlan: [], aiIdx: 0, finalGrids: [null, null],
+  finalGridsByRound: [{}, {}], sentGrids: {}, pendingOps: {}, gridRound: -1,
+  view: "fps", roundPos: {}, finalPosByRound: [{}, {}], sentPos: {},
   muted: false, rematchAsked: false,
 };
 let channel = null, lobbyTimer = null, started = false;
@@ -954,7 +995,7 @@ function removeBlockMesh(entry) {
   if (entry && entry.mesh) { blockGroup.remove(entry.mesh); entry.mesh.material.dispose(); }
 }
 const ghost = new THREE.Mesh(blockGeo, new THREE.MeshStandardMaterial({
-  color: 0x2ed573, transparent: true, opacity: 0.5, emissive: 0x2ed573, emissiveIntensity: 0.7, depthWrite: false }));
+  color: 0x2ed573, transparent: true, opacity: 0.36, emissive: 0x2ed573, emissiveIntensity: 0.7, depthWrite: false }));
 ghost.visible = false; scene.add(ghost);
 
 /* Particules (pool simple) */
@@ -1151,10 +1192,176 @@ function resize() {
 window.addEventListener("resize", resize);
 applyQuality();
 
-/* ---------- Caméra orbitale + contrôles ---------- */
+/* ---------- Caméra + joueur première personne ---------- */
 const cam = { yaw: 0, pitch: 0.58, dist: 27, tx: 0, ty: 1.6, tz: 0,
               goalYaw: 0, goalPitch: 0.58, goalDist: 27, goalTx: 0, shake: 0 };
+const IS_TOUCH = matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+if (IS_TOUCH) {
+  document.body.classList.add("touch");
+  $("hint").textContent = "🕹️ Joystick · glisse = regarder";
+}
+// Joueur local : position relative au centre de sa parcelle (mètres), pieds au sol
+const player = { x: 0, z: 2.85, y: PLOT_TOP_Y, vy: 0, yaw: 0, pitch: -0.06,
+                 grounded: true, moving: 0, bob: 0, placeAnim: 0 };
+const remote = { x: 0, z: 0, y: PLOT_TOP_Y, yaw: 0, tx: 0, tz: 0, ty: PLOT_TOP_Y, tyaw: 0, moving: 0 };
+const aiPos = { x: 0, z: 2.85, y: PLOT_TOP_Y, yaw: 0, moving: 0 };
+const keys = new Set();
+let jumpQueued = false;
+const joyVec = { x: 0, y: 0 };
+function resetPlayer() {
+  player.x = 0; player.z = 2.85; player.y = PLOT_TOP_Y; player.vy = 0; player.pitch = -0.06;
+  const oppDir = state.myPlot === 0 ? 1 : -1;
+  const fx = oppDir * 0.72, fz = -0.7;               // regard vers le centre / l'adversaire
+  player.yaw = Math.atan2(-fx, -fz);
+  remote.x = remote.tx = 0; remote.z = remote.tz = 2.85; remote.y = remote.ty = PLOT_TOP_Y;
+  aiPos.x = 0; aiPos.z = 2.85; aiPos.y = PLOT_TOP_Y;
+}
+function playerCellPos() {   // [cx, cz, niveau] en cases, pour le score déterministe
+  return [+(player.x / CELL + 3).toFixed(3), +(player.z / CELL + 3).toFixed(3),
+          +((player.y - PLOT_TOP_Y) / CELL).toFixed(3)];
+}
+function groundTopAt(plot, x, z, maxTop) {
+  let top = PLOT_TOP_Y;
+  for (const [ox, oz] of [[0, 0], [-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]]) {
+    const cx = Math.round((x + ox) / CELL) + 3, cz = Math.round((z + oz) / CELL) + 3;
+    for (let y = MAXY - 1; y >= 0; y--) {
+      if (!state.grids[plot].has(key3(cx, y, cz))) continue;
+      const t = PLOT_TOP_Y + (y + 1) * CELL;
+      if (t <= maxTop + 0.01 && t > top) top = t;
+      break;
+    }
+  }
+  return top;
+}
+function collidesAt(plot, x, z, feetY) {
+  const r = 0.32;
+  const x0 = Math.floor((x - r) / CELL + 3.5), x1 = Math.floor((x + r) / CELL + 3.5);
+  const z0 = Math.floor((z - r) / CELL + 3.5), z1 = Math.floor((z + r) / CELL + 3.5);
+  for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++)
+    for (let y = 0; y < MAXY; y++) {
+      if (!state.grids[plot].has(key3(cx, y, cz))) continue;
+      const bottom = PLOT_TOP_Y + y * CELL, top = bottom + CELL;
+      if (top > feetY + 0.55 && bottom < feetY + 1.68) return true;
+    }
+  return false;
+}
+function updatePlayer(dt) {
+  const n = Math.max(1, Math.ceil(dt / (1 / 60)));
+  for (let i = 0; i < n; i++) updatePlayerStep(dt / n);
+}
+function updatePlayerStep(dt) {
+  if (state.screen !== "game" || state.phase === "final" || state.phase === "menu") return;
+  let ix = joyVec.x, iz = joyVec.y;                  // iz > 0 = reculer
+  if (keys.has("KeyW") || keys.has("ArrowUp")) iz -= 1;
+  if (keys.has("KeyS") || keys.has("ArrowDown")) iz += 1;
+  if (keys.has("KeyA") || keys.has("ArrowLeft")) ix -= 1;
+  if (keys.has("KeyD") || keys.has("ArrowRight")) ix += 1;
+  const len = Math.hypot(ix, iz);
+  if (len > 1) { ix /= len; iz /= len; }
+  const speed = keys.has("ShiftLeft") || keys.has("ShiftRight") ? 6.2 : 4.3;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  // Avant caméra = (-sin, -cos) ; droite = (cos, -sin)
+  const vx = (-sin * -iz + cos * ix) * speed;
+  const vz = (-cos * -iz - sin * ix) * speed;
+  const LIM = 3.5 * CELL - 0.36;
+  const nx = clamp(player.x + vx * dt, -LIM, LIM);
+  if (!collidesAt(state.myPlot, nx, player.z, player.y)) player.x = nx;
+  const nz = clamp(player.z + vz * dt, -LIM, LIM);
+  if (!collidesAt(state.myPlot, player.x, nz, player.y)) player.z = nz;
+  player.moving = lerp(player.moving, len > 0.08 ? 1 : 0, 1 - Math.pow(0.001, dt));
+  player.bob += dt * (4 + player.moving * 7);
+  if (jumpQueued && player.grounded) { player.vy = 7.9; player.grounded = false; tone(300, 0.12, "sine", 0.12, 520); }
+  jumpQueued = false;
+  player.vy -= 22 * dt;
+  player.y += player.vy * dt;
+  // Plafond (toit au-dessus de la tête)
+  if (player.vy > 0) {
+    const cx = Math.round(player.x / CELL) + 3, cz = Math.round(player.z / CELL) + 3;
+    for (let y = 0; y < MAXY; y++) {
+      if (!state.grids[state.myPlot].has(key3(cx, y, cz))) continue;
+      const bottom = PLOT_TOP_Y + y * CELL;
+      if (bottom > player.y + 1.2 && player.y + 1.75 > bottom) {
+        player.y = bottom - 1.75; player.vy = 0; break;
+      }
+    }
+  }
+  const ground = groundTopAt(state.myPlot, player.x, player.z, player.y + 0.56);
+  if (player.y <= ground + 0.001) {
+    player.y = ground; player.vy = 0; player.grounded = true;
+  } else if (player.grounded && player.vy <= 0 && player.y - ground < 0.62) {
+    player.y = ground; player.vy = 0;               // descente de marche en douceur
+  } else player.grounded = false;
+  player.placeAnim = Math.max(0, player.placeAnim - dt * 3);
+}
+/* Mains + bloc tenu (vue première personne) */
+scene.add(camera);
+const viewModel = new THREE.Group();
+const heldBlock = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), blockMats[0].clone());
+heldBlock.position.set(0.4, -0.35, -0.72); heldBlock.rotation.set(0.25, 0.6, 0.1);
+viewModel.add(heldBlock);
+const handMat = new THREE.MeshStandardMaterial({ color: 0xf2c49b, roughness: 0.75 });
+const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x38b6ff, roughness: 0.65 });
+for (const s of [-1, 1]) {
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.5, 9), sleeveMat);
+  arm.position.set(s * 0.47, -0.56, -0.52); arm.rotation.set(1.15, 0, s * -0.35);
+  viewModel.add(arm);
+  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), handMat);
+  hand.position.set(s < 0 ? -0.38 : 0.36, -0.47, -0.7);
+  viewModel.add(hand);
+}
+viewModel.visible = false;
+camera.add(viewModel);
+let heldMatIdx = -1;
+function syncViewModel(t) {
+  if (heldMatIdx !== state.selMat) {
+    heldMatIdx = state.selMat;
+    heldBlock.material.map = blockMats[state.selMat].map;
+    heldBlock.material.needsUpdate = true;
+    sleeveMat.color.set(PLOT_COLORS[state.myPlot]);
+    handMat.color.set(state.myPlot ? 0x8a5a3b : 0xf2c49b);
+  }
+  const punch = Math.sin(clamp(player.placeAnim, 0, 1) * Math.PI);
+  viewModel.position.set((camera.aspect < 0.8 ? -0.17 : 0) +
+    Math.sin(player.bob) * 0.012 * player.moving,
+    0.07 + Math.abs(Math.cos(player.bob)) * 0.02 * player.moving - punch * 0.05, -punch * 0.16);
+  heldBlock.rotation.y = 0.6 + Math.sin(t * 0.8) * 0.06;
+}
+function selectMat(m) {
+  state.selMat = m; state.erase = false; updateBuildUI();
+}
+function toggleView() {
+  state.view = state.view === "fps" ? "third" : "fps";
+  $("btn-view").textContent = state.view === "fps" ? "👁️ 1re personne" : "🎥 3e personne";
+}
+$("btn-view").addEventListener("click", () => { audio(); toggleView(); });
 function frameCamera(dt, t) {
+  const inGame = state.screen === "game" && state.phase !== "final" && state.phase !== "menu";
+  viewModel.visible = inGame && state.view === "fps";
+  $("crosshair").classList.toggle("hidden", !inGame);
+  if (inGame) {
+    syncViewModel(t);
+    const eye = new THREE.Vector3(PLOT_X[state.myPlot] + player.x, player.y + 1.62, player.z);
+    const fwd = new THREE.Vector3(-Math.sin(player.yaw) * Math.cos(player.pitch),
+      Math.sin(player.pitch), -Math.cos(player.yaw) * Math.cos(player.pitch));
+    if (state.view === "fps") {
+      camera.position.copy(eye);
+      camera.position.y += Math.abs(Math.cos(player.bob)) * 0.045 * player.moving;
+      camera.rotation.order = "YXZ";
+      camera.rotation.set(player.pitch, player.yaw, 0);
+    } else {
+      camera.position.copy(eye).addScaledVector(fwd, -6.8);
+      camera.position.y = Math.max(camera.position.y + 2.4, PLOT_TOP_Y + 1.2);
+      camera.lookAt(eye.clone().addScaledVector(fwd, 3.5));
+    }
+    if (cam.shake > 0.003) {
+      camera.position.x += (Math.random() - 0.5) * cam.shake * 0.55;
+      camera.position.y += (Math.random() - 0.5) * cam.shake * 0.4;
+      camera.position.z += (Math.random() - 0.5) * cam.shake * 0.55;
+      if (state.view === "fps") camera.rotation.z = (Math.random() - 0.5) * cam.shake * 0.06;
+      cam.shake *= Math.pow(0.12, dt);
+    }
+    return;
+  }
   const k = 1 - Math.pow(0.0018, dt);
   cam.yaw = lerp(cam.yaw, cam.goalYaw, k);
   cam.pitch = lerp(cam.pitch, cam.goalPitch, k);
@@ -1174,14 +1381,11 @@ function frameCamera(dt, t) {
   }
   camera.lookAt(cam.tx, cam.ty, cam.tz);
 }
+/* Visée au centre de l'écran (portée ~6 blocs) */
 const raycaster = new THREE.Raycaster();
-const pointerNDC = new THREE.Vector2();
-let dragInfo = null;
-const pointers = new Map();
-let pinchDist = 0;
-function pickTarget(clientX, clientY) {
-  pointerNDC.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
-  raycaster.setFromCamera(pointerNDC, camera);
+function pickAim(eraseMode) {
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  raycaster.far = 7.4;
   const targets = [plotGrounds[state.myPlot]];
   for (const e of state.grids[state.myPlot].values()) if (e.mesh) targets.push(e.mesh);
   const hits = raycaster.intersectObjects(targets, false);
@@ -1189,15 +1393,14 @@ function pickTarget(clientX, clientY) {
   const hit = hits[0];
   if (hit.object.userData.isBlock) {
     const u = hit.object.userData;
-    if (state.erase) return { erase: true, x: u.x, y: u.y, z: u.z };
+    if (eraseMode) return { erase: true, x: u.x, y: u.y, z: u.z };
     const n = hit.face.normal;
     return { x: u.x + Math.round(n.x), y: u.y + Math.round(n.y), z: u.z + Math.round(n.z) };
   }
-  const local = hit.point.clone();
-  local.x -= PLOT_X[state.myPlot];
-  const x = Math.round(local.x / CELL) + 3, z = Math.round(local.z / CELL) + 3;
-  if (state.erase) {
-    // effacer le bloc du dessus de la colonne touchée
+  const x = Math.round((hit.point.x - PLOT_X[state.myPlot]) / CELL) + 3;
+  const z = Math.round(hit.point.z / CELL) + 3;
+  if (eraseMode) {
+    // Visée au pied d'une colonne : efface le bloc du dessus de la colonne.
     for (let y = MAXY - 1; y >= 0; y--)
       if (state.grids[state.myPlot].has(key3(x, y, z))) return { erase: true, x, y, z };
     return null;
@@ -1207,23 +1410,22 @@ function pickTarget(clientX, clientY) {
 function canPlace(plot, x, y, z) {
   if (x < 0 || x >= GRID || z < 0 || z >= GRID || y < 0 || y >= MAXY) return false;
   if (state.grids[plot].has(key3(x, y, z))) return false;
-  if (x === 3 && z === 3 && y < 2) return false;      // le personnage occupe le centre
+  if (plot === state.myPlot && state.screen === "game") {
+    // Pas de bloc dans le corps du joueur
+    const cx = (x - 3) * CELL, cz = (z - 3) * CELL;
+    const bottom = PLOT_TOP_Y + y * CELL;
+    if (Math.abs(cx - player.x) < CELL / 2 + 0.3 && Math.abs(cz - player.z) < CELL / 2 + 0.3 &&
+        bottom < player.y + 1.72 && bottom + CELL > player.y + 0.1) return false;
+  }
   if (y === 0) return true;
   const g = state.grids[plot];
   if (g.has(key3(x, y - 1, z)) || g.has(key3(x + 1, y, z)) || g.has(key3(x - 1, y, z)) ||
       g.has(key3(x, y, z + 1)) || g.has(key3(x, y, z - 1))) return true;
-  // Toit au-dessus du personnage : posé en poutre sur les murs voisins
-  if (x === 3 && z === 3 && y === 2) {
-    let walls = 0;
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++)
-      if ((dx || dz) && g.has(key3(3 + dx, 1, 3 + dz))) walls++;
-    return walls >= 4;
-  }
   return false;
 }
-function updateGhost(clientX, clientY) {
+function updateGhostAim() {
   if (state.phase !== "build" || state.screen !== "game") { ghost.visible = false; return; }
-  const t = pickTarget(clientX, clientY);
+  const t = pickAim(state.erase);
   if (!t) { ghost.visible = false; return; }
   ghost.visible = true;
   ghost.position.copy(cellWorld(state.myPlot, t.x, t.y, t.z));
@@ -1232,51 +1434,90 @@ function updateGhost(clientX, clientY) {
   ghost.material.color.set(t.erase ? 0xff4757 : ok ? 0x2ed573 : 0xff4757);
   ghost.material.emissive.set(t.erase ? 0xff4757 : ok ? 0x2ed573 : 0xff4757);
 }
+function placeAim() {
+  if (state.phase !== "build" || state.screen !== "game") return;
+  if (state.erase) return eraseAim();
+  const t = pickAim(false);
+  if (t && placeAt(state.myPlot, t.x, t.y, t.z, state.selMat, true)) player.placeAnim = 1;
+}
+function eraseAim() {
+  if (state.phase !== "build" || state.screen !== "game") return;
+  const t = pickAim(true);
+  if (t && eraseAt(state.myPlot, t.x, t.y, t.z, true)) player.placeAnim = 1;
+}
+/* Entrées clavier / souris / tactile */
+window.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  keys.add(e.code);
+  if (state.screen !== "game") return;
+  if (e.code === "Space") { jumpQueued = true; e.preventDefault(); }
+  else if (e.code === "Digit1") selectMat(0);
+  else if (e.code === "Digit2") selectMat(1);
+  else if (e.code === "Digit3") selectMat(2);
+  else if (e.code === "KeyF") eraseAim();
+  else if (e.code === "KeyE") placeAim();
+  else if (e.code === "KeyV") toggleView();
+});
+window.addEventListener("keyup", (e) => keys.delete(e.code));
+window.addEventListener("blur", () => keys.clear());
+let lookPointer = null;
+renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
 renderer.domElement.addEventListener("pointerdown", (e) => {
   audio();
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    pinchDist = Math.hypot(a.x - b.x, a.y - b.y);
-    dragInfo = null;
+  if (state.screen !== "game" || state.phase === "final") return;
+  if (e.pointerType === "mouse") {
+    if (document.pointerLockElement !== renderer.domElement) {
+      renderer.domElement.requestPointerLock();
+    } else if (e.button === 0) placeAim();
+    else if (e.button === 2) eraseAim();
   } else {
-    dragInfo = { x: e.clientX, y: e.clientY, moved: 0, yaw: cam.goalYaw, pitch: cam.goalPitch };
+    lookPointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
   }
 });
 renderer.domElement.addEventListener("pointermove", (e) => {
-  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinchDist > 0) cam.goalDist = clamp(cam.goalDist * pinchDist / d, 15, 42);
-    pinchDist = d;
-    return;
+  if (document.pointerLockElement === renderer.domElement) {
+    player.yaw -= e.movementX * 0.0022;
+    player.pitch = clamp(player.pitch - e.movementY * 0.0022, -1.35, 1.35);
+  } else if (lookPointer && e.pointerId === lookPointer.id) {
+    player.yaw -= (e.clientX - lookPointer.x) * 0.0052;
+    player.pitch = clamp(player.pitch - (e.clientY - lookPointer.y) * 0.0052, -1.35, 1.35);
+    lookPointer.x = e.clientX; lookPointer.y = e.clientY;
   }
-  if (dragInfo) {
-    const dx = e.clientX - dragInfo.x, dy = e.clientY - dragInfo.y;
-    dragInfo.moved = Math.max(dragInfo.moved, Math.hypot(dx, dy));
-    if (dragInfo.moved > 9) {
-      cam.goalYaw = clamp(dragInfo.yaw - dx * 0.005, -1.15, 1.15);
-      cam.goalPitch = clamp(dragInfo.pitch + dy * 0.004, 0.22, 1.15);
-      ghost.visible = false;
-    }
-  } else if (e.pointerType === "mouse") updateGhost(e.clientX, e.clientY);
 });
-renderer.domElement.addEventListener("pointerup", (e) => {
-  pointers.delete(e.pointerId);
-  if (dragInfo && dragInfo.moved <= 9 && state.phase === "build" && state.screen === "game") {
-    const t = pickTarget(e.clientX, e.clientY);
-    if (t) {
-      if (t.erase) eraseAt(state.myPlot, t.x, t.y, t.z, true);
-      else placeAt(state.myPlot, t.x, t.y, t.z, state.selMat, true);
-    }
-  }
-  dragInfo = null;
-});
-renderer.domElement.addEventListener("pointercancel", (e) => { pointers.delete(e.pointerId); dragInfo = null; });
+const endLook = (e) => { if (lookPointer && e.pointerId === lookPointer.id) lookPointer = null; };
+renderer.domElement.addEventListener("pointerup", endLook);
+renderer.domElement.addEventListener("pointercancel", endLook);
 renderer.domElement.addEventListener("wheel", (e) => {
-  cam.goalDist = clamp(cam.goalDist + Math.sign(e.deltaY) * 2.2, 15, 42);
+  if (state.screen === "game" && state.phase === "build") {
+    selectMat((state.selMat + (e.deltaY > 0 ? 1 : 2)) % 3);
+  } else if (state.screen !== "game") {
+    cam.goalDist = clamp(cam.goalDist + Math.sign(e.deltaY) * 2.2, 15, 42);
+  }
 }, { passive: true });
+/* Joystick + boutons tactiles */
+const joyEl = $("joy"), joyKnob = $("joy-knob");
+let joyPointer = null;
+function joyMove(e) {
+  const r = joyEl.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const l = Math.hypot(dx, dy);
+  if (l > 1) { dx /= l; dy /= l; }
+  joyVec.x = dx; joyVec.y = dy;
+  joyKnob.style.transform = "translate(calc(-50% + " + dx * 34 + "px), calc(-50% + " + dy * 34 + "px))";
+}
+joyEl.addEventListener("pointerdown", (e) => { audio(); joyPointer = e.pointerId; try { joyEl.setPointerCapture(e.pointerId); } catch (err) {} joyMove(e); e.preventDefault(); });
+joyEl.addEventListener("pointermove", (e) => { if (e.pointerId === joyPointer) joyMove(e); });
+const joyEnd = (e) => {
+  if (e.pointerId !== joyPointer) return;
+  joyPointer = null; joyVec.x = 0; joyVec.y = 0;
+  joyKnob.style.transform = "translate(-50%,-50%)";
+};
+joyEl.addEventListener("pointerup", joyEnd);
+joyEl.addEventListener("pointercancel", joyEnd);
+$("btn-jump").addEventListener("pointerdown", (e) => { e.preventDefault(); jumpQueued = true; });
+$("btn-place").addEventListener("pointerdown", (e) => { e.preventDefault(); audio(); placeAim(); });
+$("btn-erase-touch").addEventListener("pointerdown", (e) => { e.preventDefault(); audio(); eraseAim(); });
 
 /* ---------- Grilles : poser / effacer ---------- */
 function gridCells(plot) {
@@ -1398,7 +1639,7 @@ function updateBuildUI() {
   $("btn-erase").classList.toggle("sel", state.erase);
 }
 document.querySelectorAll(".mat-btn[data-mat]").forEach((btn) => {
-  btn.addEventListener("click", () => { state.selMat = +btn.dataset.mat; state.erase = false; updateBuildUI(); audio(); });
+  btn.addEventListener("click", () => { selectMat(+btn.dataset.mat); audio(); });
 });
 $("btn-erase").addEventListener("click", () => { state.erase = !state.erase; updateBuildUI(); audio(); });
 $("btn-mute").addEventListener("click", () => {
@@ -1436,9 +1677,15 @@ function pickDisasters(seed) {
 function startMatch(seed, disasters, startAt) {
   state.seed = seed; state.disasters = disasters; state.startAt = startAt;
   state.totals = [0, 0]; state.roundScores = [[], []]; state.life = [100, 100]; state.roundCells = {};
+  state.finalGrids = [null, null]; state.finalGridsByRound = [{}, {}];
+  state.sentGrids = {}; state.pendingOps = {}; state.gridRound = -1;
+  state.roundPos = {}; state.finalPosByRound = [{}, {}]; state.sentPos = {};
+  state.outcomes = [null, null]; state.outcomeRound = -1; state.outcomeCells = null;
+  disasterStartedFor = -1; gridSentFor = -1; lastSyncReq = 0;
   state.round = -1; state.phase = "menu"; state.outcomeKey = "";
   state.rematchAsked = false;
   clearGrid(0); clearGrid(1);
+  resetPlayer();
   showScreen("game");
   $("results").classList.add("hidden");
   updateCards();
@@ -1458,7 +1705,127 @@ function phaseAt(now) {
   return { round, phase: "results", t: (rt - DUR.forecast - DUR.build - DUR.disaster) / DUR.results,
            left: ROUND_DUR - rt };
 }
-let lastTickSecond = -1, disasterStartedFor = -1, gridSentFor = -1;
+let lastTickSecond = -1, disasterStartedFor = -1, gridSentFor = -1, lastSyncReq = 0;
+const sameCells = (a, b) => a && b && a.length === b.length &&
+  a.map((c) => c.join(".")).sort().join(";") === b.map((c) => c.join(".")).sort().join(";");
+function recomputeTotals() {
+  state.totals = [0, 1].map((p) => state.roundScores[p].reduce((a, v) => a + (v || 0), 0));
+}
+// Envoie ma grille finale de la manche (une seule version, mémorisée :
+// un renvoi tardif ne doit jamais écraser la grille d'origine).
+function sendMyGrid(round) {
+  if (state.mode !== "online") return;
+  if (!state.sentGrids[round]) {
+    if (state.gridRound !== round) return;   // grille déjà effacée : la sync couvrira
+    state.sentGrids[round] = gridCells(state.myPlot);
+    state.finalGridsByRound[state.myPlot][round] = state.sentGrids[round];
+    state.sentPos[round] = playerCellPos();  // position à la fin de la construction
+    state.finalPosByRound[state.myPlot][round] = state.sentPos[round];
+  }
+  gridSentFor = round;
+  sendMsg({ t: "grid", round, cells: state.sentGrids[round], pos: state.sentPos[round] });
+}
+// Applique les grilles d'une manche reçues de l'adversaire et recalcule
+// score + totaux de façon déterministe (rattrapage arrière-plan).
+function applyRoundCells(round, cells, poss) {
+  if (!cells || round < 0 || round > 2) return;
+  const opp = 1 - state.myPlot;
+  const base = state.roundCells[round] ? state.roundCells[round].map((c) => c.slice()) : [[], []];
+  if (Array.isArray(cells[opp])) {
+    base[opp] = cells[opp];
+    const prev = state.finalGridsByRound[opp][round];
+    if (!prev || cells[opp].length >= prev.length) state.finalGridsByRound[opp][round] = cells[opp];
+  }
+  // Ma parcelle : ma grille envoyée fait foi, sinon celle vue par l'adversaire.
+  if (state.sentGrids[round]) base[state.myPlot] = state.sentGrids[round];
+  else if (Array.isArray(cells[state.myPlot])) {
+    base[state.myPlot] = cells[state.myPlot];
+    state.finalGridsByRound[state.myPlot][round] = cells[state.myPlot];
+  }
+  state.roundCells[round] = base;
+  const basePos = state.roundPos[round] ? state.roundPos[round].slice() : [null, null];
+  if (poss && Array.isArray(poss[opp])) {
+    basePos[opp] = poss[opp];
+    state.finalPosByRound[opp][round] = poss[opp];
+  }
+  if (state.sentPos[round]) basePos[state.myPlot] = state.sentPos[round];
+  else if (poss && Array.isArray(poss[state.myPlot])) {
+    basePos[state.myPlot] = poss[state.myPlot];
+    state.finalPosByRound[state.myPlot][round] = poss[state.myPlot];
+  }
+  state.roundPos[round] = basePos;
+  if (state.outcomeRound === round) state.outcomeCells = base;
+  if (round === state.round && (state.phase === "build" || state.phase === "disaster")) {
+    if (state.phase === "disaster") ensureOutcomes(round);
+    return;   // manche en cours : grilles mémorisées, score à la fin de manche
+  }
+  for (let p = 0; p < 2; p++) {
+    const o = computeOutcome(base[p], state.disasters[round], state.seed, round, p, basePos[p]);
+    state.roundScores[p][round] = o.score;
+    if (round === state.round || state.phase === "final") {
+      if (state.outcomeRound === round) state.outcomes[p] = o;
+      if (round === state.round || round === 2) state.life[p] = o.life;
+    }
+  }
+  recomputeTotals(); updateCards();
+  if (state.phase === "final") showFinal();
+}
+// Manches écoulées dont le score ou la grille finale adverse manque.
+function missingRounds() {
+  if (state.mode !== "online" || !state.startAt || state.screen !== "game") return [];
+  const ph = phaseAt(Date.now()), out = [];
+  for (let r = 0; r < 3; r++) {
+    const elapsed = ph.phase === "final" || r < ph.round ||
+      (r === ph.round && (ph.phase === "disaster" || ph.phase === "results"));
+    if (!elapsed) continue;
+    if (state.roundScores[0][r] === undefined || state.roundScores[1][r] === undefined ||
+        !state.finalGridsByRound[1 - state.myPlot][r] ||
+        !state.finalPosByRound[1 - state.myPlot][r]) out.push(r);
+  }
+  return out;
+}
+function requestSync(force) {
+  const missing = missingRounds();
+  if (!missing.length) return;
+  const now = Date.now();
+  if (!force && now - lastSyncReq < 2500) return;
+  lastSyncReq = now;
+  sendMsg({ t: "sync-req", rounds: missing });
+}
+function respondSync(rounds) {
+  // Même onglet gelé : si la construction de la manche est finie en temps
+  // réel, ma grille courante est finale, je la snapshotte et l'envoie.
+  const ph = phaseAt(Date.now());
+  for (const r of rounds || []) {
+    const pastBuild = ph.phase === "final" || r < ph.round ||
+      (r === ph.round && (ph.phase === "disaster" || ph.phase === "results"));
+    if (pastBuild && state.gridRound === r && !state.sentGrids[r]) sendMyGrid(r);
+  }
+  const data = [];
+  for (const r of rounds || []) {
+    let cells = state.roundCells[r];
+    if (!cells && (state.sentGrids[r] || state.finalGridsByRound[1 - state.myPlot][r])) {
+      cells = [[], []];
+      cells[state.myPlot] = state.sentGrids[r] || [];
+      cells[1 - state.myPlot] = state.finalGridsByRound[1 - state.myPlot][r] || [];
+    }
+    if (cells) {
+      const poss = state.roundPos[r] ? state.roundPos[r].slice() : [null, null];
+      if (state.sentPos[r]) poss[state.myPlot] = state.sentPos[r];
+      if (state.finalPosByRound[1 - state.myPlot][r])
+        poss[1 - state.myPlot] = state.finalPosByRound[1 - state.myPlot][r];
+      data.push({ round: r, cells, poss,
+        scores: [state.roundScores[0][r] ?? null, state.roundScores[1][r] ?? null] });
+    }
+  }
+  if (data.length) sendMsg({ t: "sync", rounds: data });
+  // Je renvoie aussi ma grille finale des manches demandées (autorité parcelle).
+  for (const r of rounds || []) if (state.sentGrids[r]) sendMyGrid(r);
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) requestSync(true);
+});
+window.addEventListener("focus", () => requestSync(true));
 function enterPhase(round, phase) {
   const disaster = state.disasters[Math.min(round, 2)];
   const info = DISASTERS[disaster];
@@ -1468,10 +1835,12 @@ function enterPhase(round, phase) {
     for (const f of flyingBlocks) { blockGroup.remove(f.mesh); f.mesh.material.dispose(); }
     flyingBlocks.length = 0;
     state.budget = BUDGET; state.life = [100, 100];
-    state.finalGrids = [null, null]; state.outcomes = [null, null]; state.outcomeKey = "";
+    state.gridRound = round;
+    state.outcomes = [null, null]; state.outcomeKey = "";
     state.outcomeRound = -1; state.outcomeCells = null;
-    disasterStartedFor = -1; gridSentFor = -1;
-    characters.forEach((c) => { c.mood = "idle"; c.grp.rotation.x = 0; c.grp.position.y = c.baseY; });
+    disasterStartedFor = -1;
+    resetPlayer();
+    characters.forEach((c) => { c.mood = "idle"; c.grp.rotation.x = 0; });
     resetDisasterFX();
     $("alert-title").textContent = "⚠️ ALERTE " + info.name + " " + info.icon;
     $("alert-sub").textContent = info.sub;
@@ -1482,6 +1851,13 @@ function enterPhase(round, phase) {
     if (state.mode === "solo") { state.aiPlan = planAI(disaster, state.seed, round); state.aiIdx = 0; }
     updateBuildUI(); updateCards();
   } else if (phase === "build") {
+    state.gridRound = round;
+    for (const op of state.pendingOps[round] || []) {
+      const plot = 1 - state.myPlot;
+      if (op.op === "place") placeAt(plot, op.x, op.y, op.z, op.m, false);
+      else eraseAt(plot, op.x, op.y, op.z, false);
+    }
+    delete state.pendingOps[round];
     $("alert").classList.remove("show");
     $("phase-label").textContent = "🏗️ Construis ton abri !";
     banner("🏗️ " + Math.round(DUR.build / 1000) + " secondes pour protéger ton personnage !", 2600);
@@ -1492,49 +1868,53 @@ function enterPhase(round, phase) {
     $("phase-label").textContent = info.icon + " " + info.name + " !!!";
     ghost.visible = false;
     cam.goalTx = 0; cam.goalDist = 29; cam.goalPitch = 0.5;
-    if (state.mode === "online" && gridSentFor !== round) {
-      gridSentFor = round;
-      sendMsg({ t: "grid", round, cells: gridCells(state.myPlot) });
-    }
+    sendMyGrid(round);
     beginDisaster(round, disaster);
   } else if (phase === "results") {
-    if (state.mode === "online" && gridSentFor !== round) {
-      gridSentFor = round;
-      sendMsg({ t: "grid", round, cells: gridCells(state.myPlot) });
-    }
+    sendMyGrid(round);
     finishRound(round);
   } else if (phase === "final") {
     showFinal();
   }
   $("buildbar").classList.toggle("hidden", phase !== "build");
-  $("hint").classList.toggle("hidden", phase !== "build");
+  $("hint").classList.toggle("hidden", !["forecast", "build", "disaster"].includes(phase));
+  $("btn-place").classList.toggle("off", phase !== "build");
+  $("btn-erase-touch").classList.toggle("off", phase !== "build");
 }
 function ensureOutcomes(round) {
   const disaster = state.disasters[round];
-  const sameCells = (a, b) => a && b && a.length === b.length &&
-    a.map((c) => c.join(".")).sort().join(";") === b.map((c) => c.join(".")).sort().join(";");
-  // Une fois la catastrophe lancée, les blocs détruits quittent les grilles :
-  // on garde l'instantané des grilles utilisées, sauf si la grille finale
-  // adverse arrive en retard avec un contenu différent.
-  let cells;
-  if (state.outcomeRound === round && state.outcomeCells) {
-    cells = state.outcomeCells.map((c) => c.slice());
-    const opp = 1 - state.myPlot;
-    if (state.mode === "online" && state.finalGrids[opp] &&
-        state.finalGrids[opp].round === round &&
-        !sameCells(state.finalGrids[opp].cells, cells[opp]))
-      cells[opp] = state.finalGrids[opp].cells;
-    else return;                       // déjà calculé pour cette manche
-  } else {
-    cells = [0, 1].map((p) =>
-      state.finalGrids[p] && state.finalGrids[p].round === round
-        ? state.finalGrids[p].cells : gridCells(p));
-  }
+  // Grilles de la manche : historique par manche (grilles finales reçues
+  // même en arrière-plan), sinon instantané déjà calculé, sinon grille
+  // courante si elle appartient bien à cette manche.
+  const base = state.roundCells[round] ? state.roundCells[round].map((c) => c.slice()) : [null, null];
+  const cells = [0, 1].map((p) => {
+    const hist = state.finalGridsByRound[p][round];
+    if (hist) return hist;
+    if (p === state.myPlot && state.sentGrids[round]) return state.sentGrids[round];
+    if (base[p]) return base[p];
+    return state.gridRound === round ? gridCells(p) : [];
+  });
+  const basePos = state.roundPos[round] || [null, null];
+  const poss = [0, 1].map((p) => {
+    if (state.finalPosByRound[p][round]) return state.finalPosByRound[p][round];
+    if (p === state.myPlot && state.sentPos[round]) return state.sentPos[round];
+    if (basePos[p]) return basePos[p];
+    if (state.gridRound !== round) return [3, 3, 0];
+    if (p === state.myPlot) return playerCellPos();
+    if (state.mode === "solo") return [3, 3, 0];       // l'IA se met au centre de son abri
+    return [+(remote.x / CELL + 3).toFixed(3), +(remote.z / CELL + 3).toFixed(3),
+            +((remote.y - PLOT_TOP_Y) / CELL).toFixed(3)];
+  });
+  const key = round + "|" + cells.map((c) => c.map((b) => b.join(".")).sort().join(";")).join("|") +
+    "|" + poss.map((q) => q.join(".")).join("|");
+  if (state.outcomeRound === round && state.outcomeKey === key)
+    return;                       // déjà calculé, grilles + positions inchangées
   state.outcomeRound = round;
   state.outcomeCells = cells;
   state.roundCells[round] = cells;
-  state.outcomeKey = round + "|" + cells.map((c) => c.map((b) => b.join(".")).sort().join(";")).join("|");
-  state.outcomes = [0, 1].map((p) => computeOutcome(cells[p], disaster, state.seed, round, p));
+  state.roundPos[round] = poss;
+  state.outcomeKey = key;
+  state.outcomes = [0, 1].map((p) => computeOutcome(cells[p], disaster, state.seed, round, p, poss[p]));
 }
 function finishRound(round) {
   ensureOutcomes(round);
@@ -1542,10 +1922,7 @@ function finishRound(round) {
   const disaster = state.disasters[round];
   for (let p = 0; p < 2; p++) {
     const o = state.outcomes[p];
-    if (state.roundScores[p][round] === undefined) {
-      state.roundScores[p][round] = o.score;
-      state.totals[p] += o.score;
-    }
+    state.roundScores[p][round] = o.score;
     state.life[p] = o.life;
     // État final des blocs : détruits retirés, endommagés assombris
     for (const [k, e] of [...state.grids[p]]) {
@@ -1562,7 +1939,15 @@ function finishRound(round) {
     if (o.life >= 70) spawnParticles(characters[p].grp.position.clone().add(new THREE.Vector3(0, 2.4, 0)),
       40, p ? 0xffb08a : 0x7fd4ff, 2.4, 2.2, 1.1, 3.5, 2.6);
   }
+  recomputeTotals();
   updateCards();
+  if (state.mode === "online") {
+    sendMyGrid(round);
+    sendMsg({ t: "round-result", round, cells: state.roundCells[round],
+      poss: state.roundPos[round],
+      scores: [state.roundScores[0][round], state.roundScores[1][round]] });
+    requestSync();
+  }
   const mine = state.outcomes[state.myPlot], other = state.outcomes[1 - state.myPlot];
   $("phase-label").textContent = "📊 Résultats de la manche";
   banner((mine.score >= other.score ? "🏆 Manche gagnée ! " : "💥 Manche perdue… ") +
@@ -1572,6 +1957,9 @@ function finishRound(round) {
 }
 function showFinal() {
   state.phase = "final";
+  if (document.pointerLockElement) document.exitPointerLock();
+  recomputeTotals();
+  requestSync();
   $("buildbar").classList.add("hidden"); $("hint").classList.add("hidden");
   $("alert").classList.remove("show");
   const mine = state.totals[state.myPlot], other = state.totals[1 - state.myPlot];
@@ -1803,6 +2191,7 @@ function updateDisaster(t, dt, now) {
 /* Animation des personnages */
 function animateCharacter(c, t, dt) {
   const ph = c.plot * 2.4;
+  c.walkPhase = (c.walkPhase || 0) + dt * 9.5 * (c.moving || 0);
   c.placeAnim = Math.max(0, c.placeAnim - dt * 2.6);
   const raise = Math.sin(clamp(c.placeAnim, 0, 1) * Math.PI);
   if (c.mood === "fear") {
@@ -1813,7 +2202,6 @@ function animateCharacter(c, t, dt) {
     c.arms[1].rotation.z = -2.6 - Math.cos(t * 14) * 0.3;
     c.arms[0].rotation.x = c.arms[1].rotation.x = -0.4;
     c.legs[0].rotation.x = 0.25; c.legs[1].rotation.x = -0.2;
-    c.grp.position.x = PLOT_X[c.plot] + Math.sin(t * 31 + ph) * 0.02;
   } else if (c.mood === "happy") {
     c.body.position.y = Math.abs(Math.sin(t * 6.5 + ph)) * 0.34;
     c.body.rotation.x = -0.06;
@@ -1823,7 +2211,7 @@ function animateCharacter(c, t, dt) {
     c.arms[0].rotation.x = c.arms[1].rotation.x = 0;
     c.legs[0].rotation.x = Math.sin(t * 6.5 + ph) * 0.5;
     c.legs[1].rotation.x = -Math.sin(t * 6.5 + ph) * 0.5;
-    c.grp.rotation.y = (c.plot ? -0.35 : 0.35) + Math.sin(t * 3.2 + ph) * 0.3;
+    c.grp.rotation.y = (c.faceYaw || 0) + Math.sin(t * 3.2 + ph) * 0.3;
   } else if (c.mood === "sad") {
     c.body.position.y = -0.05 + Math.sin(t * 1.6 + ph) * 0.015;
     c.body.rotation.x = 0.3;
@@ -1831,18 +2219,89 @@ function animateCharacter(c, t, dt) {
     c.arms[0].rotation.z = 0.22; c.arms[1].rotation.z = -0.22;
     c.arms[0].rotation.x = c.arms[1].rotation.x = 0.15;
     c.legs[0].rotation.x = c.legs[1].rotation.x = 0;
-  } else { // idle / construction
-    c.body.position.y = Math.sin(t * 2.1 + ph) * 0.035;
-    c.body.rotation.x = 0.03;
+  } else { // idle / marche / construction
+    const mv = c.moving || 0, sw = Math.sin(c.walkPhase || 0);
+    c.body.position.y = Math.sin(t * 2.1 + ph) * 0.035 + Math.abs(Math.cos(c.walkPhase || 0)) * 0.07 * mv;
+    c.body.rotation.x = 0.03 + mv * 0.1;
     c.head.rotation.x = Math.sin(t * 1.3 + ph) * 0.08;
-    c.head.rotation.y = Math.sin(t * 0.7 + ph) * 0.32;
+    c.head.rotation.y = Math.sin(t * 0.7 + ph) * 0.32 * (1 - mv);
     c.arms[0].rotation.z = 0.16 + Math.sin(t * 2.1 + ph) * 0.07;
     c.arms[1].rotation.z = -0.16 - Math.cos(t * 2.1 + ph) * 0.07;
-    c.arms[0].rotation.x = -raise * 2.2 + Math.sin(t * 2.1 + ph) * 0.08;
-    c.arms[1].rotation.x = -raise * 1.5 - Math.sin(t * 2.1 + ph) * 0.08;
-    c.legs[0].rotation.x = Math.sin(t * 2.1 + ph) * 0.05;
-    c.legs[1].rotation.x = -Math.sin(t * 2.1 + ph) * 0.05;
-    c.grp.position.x = PLOT_X[c.plot];
+    c.arms[0].rotation.x = -raise * 2.2 + sw * 0.75 * mv;
+    c.arms[1].rotation.x = -raise * 1.5 - sw * 0.75 * mv;
+    c.legs[0].rotation.x = sw * 0.8 * mv + Math.sin(t * 2.1 + ph) * 0.05;
+    c.legs[1].rotation.x = -sw * 0.8 * mv - Math.sin(t * 2.1 + ph) * 0.05;
+  }
+}
+
+/* Positions des personnages (moi / adversaire en direct / IA) */
+let lastPosSent = 0, lastPosKey = "";
+function updateActors(dt) {
+  const opp = 1 - state.myPlot;
+  if (state.screen !== "game") {
+    characters.forEach((c) => {
+      c.grp.visible = true; c.moving = 0;
+      c.grp.position.set(PLOT_X[c.plot], PLOT_TOP_Y, 0);
+      c.faceYaw = c.plot ? -0.35 : 0.35;
+      c.grp.rotation.y = c.faceYaw;
+    });
+    return;
+  }
+  // Adversaire en ligne : interpolation vers la dernière position reçue
+  const k = 1 - Math.pow(0.00005, dt);
+  remote.x = lerp(remote.x, remote.tx, k);
+  remote.z = lerp(remote.z, remote.tz, k);
+  remote.y = lerp(remote.y, remote.ty, k);
+  let dy = remote.tyaw - remote.yaw;
+  while (dy > Math.PI) dy -= Math.PI * 2;
+  while (dy < -Math.PI) dy += Math.PI * 2;
+  remote.yaw += dy * k;
+  // IA solo : tourne autour de sa parcelle en construisant, puis rentre
+  // dans son abri (petit saut par-dessus le mur) pour la catastrophe.
+  if (state.mode === "solo") {
+    let tx = 0, tz = 2.85;
+    if (state.phase === "build" && state.aiPlan.length) {
+      const a = (state.aiIdx / state.aiPlan.length) * Math.PI * 1.6;
+      tx = Math.sin(a) * 2.72; tz = Math.cos(a) * 2.72;
+    } else if (state.phase === "disaster" || state.phase === "results" || state.phase === "final") {
+      tx = 0; tz = 0;
+    }
+    const dx = tx - aiPos.x, dz = tz - aiPos.z, d = Math.hypot(dx, dz);
+    aiPos.moving = d > 0.12 ? 1 : 0;
+    if (d > 0.02) {
+      const step = Math.min(d, 3.6 * dt);
+      aiPos.x += dx / d * step; aiPos.z += dz / d * step;
+      aiPos.yaw = Math.atan2(dx, dz);
+    }
+    let gy = groundTopAt(1, aiPos.x, aiPos.z, aiPos.y + 0.56);
+    if ((state.phase === "disaster") && d > 0.15 && d < 2.9)
+      gy += Math.sin(clamp(1 - d / 2.9, 0, 1) * Math.PI) * 1.25;
+    aiPos.y = lerp(aiPos.y, gy, 1 - Math.pow(0.001, dt));
+  }
+  const mine = characters[state.myPlot], other = characters[opp];
+  mine.grp.position.set(PLOT_X[state.myPlot] + player.x, player.y, player.z);
+  mine.faceYaw = Math.atan2(-Math.sin(player.yaw), -Math.cos(player.yaw));
+  mine.grp.rotation.y = mine.faceYaw;
+  mine.moving = player.moving;
+  mine.grp.visible = state.view !== "fps" || state.phase === "final";
+  const oPos = state.mode === "solo" ? aiPos : remote;
+  other.grp.position.set(PLOT_X[opp] + oPos.x, oPos.y, oPos.z);
+  other.faceYaw = state.mode === "solo" ? aiPos.yaw
+    : Math.atan2(-Math.sin(remote.yaw), -Math.cos(remote.yaw));
+  if (other.mood !== "happy") other.grp.rotation.y = other.faceYaw;
+  other.moving = oPos.moving || 0;
+  other.grp.visible = true;
+  // Diffusion de ma position (~10/s si je bouge, sinon toutes les 0,5 s)
+  if (state.mode === "online" && state.phase !== "final" && state.phase !== "menu") {
+    const now = Date.now();
+    const key = [player.x.toFixed(2), player.z.toFixed(2), player.y.toFixed(2),
+                 player.yaw.toFixed(2)].join(",");
+    if (now - lastPosSent > (key !== lastPosKey ? 100 : 500)) {
+      lastPosSent = now; lastPosKey = key;
+      sendMsg({ t: "pos", round: state.round, x: +player.x.toFixed(3),
+        z: +player.z.toFixed(3), y: +player.y.toFixed(3),
+        yaw: +player.yaw.toFixed(3), moving: +player.moving.toFixed(2) });
+    }
   }
 }
 
@@ -1850,6 +2309,9 @@ function animateCharacter(c, t, dt) {
 function sendMsg(payload) {
   if (!channel) return;
   payload.from = clientId;
+  if (payload.seed === undefined && payload.t !== "start" && state.startAt) {
+    payload.seed = state.seed; payload.startAt = state.startAt;
+  }
   channel.send({ type: "broadcast", event: "msg", payload }).catch(() => {});
 }
 function leaveRoom() {
@@ -1903,40 +2365,48 @@ function enterRoom(code, host) {
       if (!host) state.names[0] = cleanName(payload.name) || "Joueur 1";
     } else if (payload.t === "start") {
       if (!host) beginOnlineMatch(payload);
-    } else if (payload.t === "op") {
-      if (payload.round === state.round && (state.phase === "build" || state.phase === "disaster")) {
-        const plot = 1 - state.myPlot;
-        if (payload.op === "place") placeAt(plot, payload.x, payload.y, payload.z, payload.m, false);
-        else eraseAt(plot, payload.x, payload.y, payload.z, false);
-        characters[plot].placeAnim = 1;
-      }
-    } else if (payload.t === "grid") {
+    } else if (["op", "grid", "round-result", "sync", "sync-req", "pos"].includes(payload.t)) {
+      // Messages d'une autre partie (revanche, ancien salon) : ignorés.
+      if (payload.seed !== undefined && state.startAt &&
+          (payload.seed !== state.seed || payload.startAt !== state.startAt)) return;
       const opp = 1 - state.myPlot;
-      const prevFinal = state.finalGrids[opp];
-      if (prevFinal && prevFinal.round === payload.round && prevFinal.cells.length > payload.cells.length)
-        return;   // grille déjà reçue plus complète (renvoi après destructions)
-      state.finalGrids[opp] = { round: payload.round, cells: payload.cells };
-      const snapshot = state.roundCells[payload.round];
-      const same = snapshot && snapshot[opp].length === payload.cells.length &&
-        snapshot[opp].map((c) => c.join(".")).sort().join(";") ===
-        payload.cells.map((c) => c.join(".")).sort().join(";");
-      if (snapshot && !same && state.roundScores[opp][payload.round] !== undefined) {
-        // Grille finale reçue en retard : on recalcule cette manche et les totaux
-        const cells = snapshot.map((c) => c.slice());
-        cells[opp] = payload.cells;
-        state.roundCells[payload.round] = cells;
-        if (payload.round === state.round) { state.outcomeCells = cells; }
-        for (let p = 0; p < 2; p++) {
-          const o = computeOutcome(cells[p], state.disasters[payload.round], state.seed, payload.round, p);
-          state.totals[p] += o.score - state.roundScores[p][payload.round];
-          state.roundScores[p][payload.round] = o.score;
-          if (payload.round === state.round) { state.outcomes[p] = o; state.life[p] = o.life; }
+      if (payload.t === "pos") {
+        if (payload.round === state.round) {
+          remote.tx = payload.x; remote.tz = payload.z; remote.ty = payload.y;
+          remote.tyaw = payload.yaw; remote.moving = payload.moving || 0;
         }
-        if (payload.round === state.round && state.phase === "results") setGrid(opp, payload.cells);
-        updateCards();
-        if (state.phase === "final") showFinal();
-      } else if (payload.round === state.round && state.phase === "disaster") {
-        ensureOutcomes(state.round);
+      } else if (payload.t === "op") {
+        if (payload.round === state.round &&
+            ["forecast", "build", "disaster"].includes(state.phase)) {
+          if (payload.op === "place") placeAt(opp, payload.x, payload.y, payload.z, payload.m, false);
+          else eraseAt(opp, payload.x, payload.y, payload.z, false);
+          characters[opp].placeAnim = 1;
+        } else if (payload.round > state.round && payload.round <= 2) {
+          // Reçue pendant que mon onglet était en arrière-plan (phase locale
+          // en retard) : bufferisée, appliquée à l'entrée en construction.
+          (state.pendingOps[payload.round] ||= []).push(payload);
+        }
+      } else if (payload.t === "grid") {
+        const prev = state.finalGridsByRound[opp][payload.round];
+        if (prev && payload.cells.length < prev.length) return;  // renvoi après destructions
+        state.finalGridsByRound[opp][payload.round] = payload.cells;
+        state.finalGrids[opp] = { round: payload.round, cells: payload.cells };
+        if (Array.isArray(payload.pos)) state.finalPosByRound[opp][payload.round] = payload.pos;
+        if (payload.round === state.round && state.phase === "disaster") ensureOutcomes(state.round);
+        else if (payload.round < state.round || state.phase === "results" || state.phase === "final" ||
+                 state.roundScores[opp][payload.round] !== undefined) {
+          const cells = state.roundCells[payload.round]
+            ? state.roundCells[payload.round].map((c) => c.slice()) : [[], []];
+          cells[opp] = payload.cells;
+          const poss = [null, null]; poss[opp] = payload.pos || null;
+          applyRoundCells(payload.round, cells, poss);
+        }
+      } else if (payload.t === "round-result") {
+        applyRoundCells(payload.round, payload.cells, payload.poss);
+      } else if (payload.t === "sync") {
+        for (const r of payload.rounds || []) applyRoundCells(r.round, r.cells, r.poss);
+      } else if (payload.t === "sync-req") {
+        respondSync(payload.rounds);
       }
     } else if (payload.t === "rematch-ask") {
       if (host) {
@@ -2006,6 +2476,7 @@ $("btn-copy").addEventListener("click", async () => {
   catch (e) { $("lobby-msg").textContent = link; }
 });
 function goHome() {
+  if (document.pointerLockElement) document.exitPointerLock();
   leaveRoom(); resetDisasterFX();
   clearGrid(0); clearGrid(1);
   state.phase = "menu"; state.round = -1;
@@ -2040,7 +2511,8 @@ let lastNow = performance.now(), fpsAcc = 0, fpsN = 0, fpsTimer = 0;
 function tick() {
   requestAnimationFrame(tick);
   const nowMs = performance.now();
-  const dt = clamp((nowMs - lastNow) / 1000, 0.001, 0.1);
+  const dtRaw = clamp((nowMs - lastNow) / 1000, 0.001, 0.25);
+  const dt = clamp(dtRaw, 0.001, 0.1);
   lastNow = nowMs;
   const t = nowMs / 1000;
   oceanUni.uTime.value = t;
@@ -2072,12 +2544,14 @@ function tick() {
     b.grp.children[0].rotation.z = flap;
     b.grp.children[1].rotation.z = -flap;
   }
+  updatePlayer(dtRaw);
+  updateActors(dtRaw);
   characters.forEach((c) => animateCharacter(c, t, dt));
 
   // Blocs : pop-in + blocs en vol
   for (let p = 0; p < 2; p++)
     for (const e of state.grids[p].values())
-      if (e.mesh && e.mesh.scale.x < 1) e.mesh.scale.setScalar(Math.min(1, e.mesh.scale.x + dt * 5));
+      if (e.mesh && e.mesh.scale.x < 1) e.mesh.scale.setScalar(Math.min(1, e.mesh.scale.x + dtRaw * 5));
   for (let i = flyingBlocks.length - 1; i >= 0; i--) {
     const f = flyingBlocks[i];
     f.life -= dt;
@@ -2102,7 +2576,9 @@ function tick() {
       const ORDER = ["forecast", "build", "disaster", "results"];
       const steps = [];
       let r = Math.max(0, state.round), idx = ORDER.indexOf(state.phase);
-      if (state.round < 0 || idx < 0) { r = ph.round; idx = ORDER.indexOf(ph.phase) - 1; }
+      // Onglet masqué dès le départ de la partie : on rejoue depuis la
+      // manche 0, sinon ses scores resteraient à « – ».
+      if (state.round < 0 || idx < 0) { r = 0; idx = -1; }
       while (r < ph.round || (r === ph.round && idx < ORDER.indexOf(ph.phase))) {
         idx++;
         if (idx >= ORDER.length) { idx = 0; r++; }
@@ -2117,9 +2593,9 @@ function tick() {
         const isLast = i === steps.length - 1;
         state.round = sr; state.phase = sp;
         if (!isLast && sp === "disaster") {
+          sendMyGrid(sr);
           ensureOutcomes(sr);           // catastrophe passée : calcul seul, pas d'effets
           disasterStartedFor = sr;
-          if (state.mode === "online" && gridSentFor !== sr) { gridSentFor = sr; sendMsg({ t: "grid", round: sr, cells: gridCells(state.myPlot) }); }
         } else {
           enterPhase(sr, sp);
           if (!isLast && sp === "build" && state.mode === "solo") {
@@ -2131,6 +2607,7 @@ function tick() {
       state.round = ph.round; state.phase = ph.phase;
     }
     state.phaseT = ph.t;
+    if (state.mode === "online") requestSync();
     const timerEl = $("timer");
     timerEl.style.fontSize = (ph.phase === "build" || ph.phase === "forecast") ? "" : "34px";
     if (ph.phase === "build") {
@@ -2166,6 +2643,7 @@ function tick() {
     cam.goalDist = 28;
     cam.goalTx = 0;
   }
+  updateGhostAim();
   frameCamera(dt, t);
   if (quality > 0) composer.render(); else renderer.render(scene, camera);
 }
@@ -2176,6 +2654,9 @@ tick();
 /* Crochets de test (harnais automatisés) */
 window.__game = {
   state, DESIGN_VERSION, computeOutcome, placeAt, eraseAt, gridCells,
+  requestSync, missingRounds, sendMyGrid,
+  player, remote, aiPos, placeAim, eraseAim, pickAim, toggleView, resetPlayer, selectMat,
+  playerCellPos, keys,
   startSolo(seed, disasters) {
     state.mode = "solo"; state.host = true; state.myPlot = 0;
     state.names = ["Testeur", "🤖 Robot Brico"];

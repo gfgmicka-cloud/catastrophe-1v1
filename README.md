@@ -4,6 +4,19 @@ Jeu en ligne 2 joueurs : construis ton abri en **60 secondes**, puis survis à l
 
 ## Comment jouer
 
+**Vue première personne par défaut** (bouton 👁️ ou touche `V` pour basculer en 3e personne) :
+tu te déplaces dans ta parcelle, tu sautes, et tu vis la catastrophe depuis ton abri.
+
+- **Desktop** : `ZQSD` / flèches pour bouger, souris pour regarder (clic pour capturer,
+  `Échap` pour libérer), `Espace` sauter, **clic gauche** poser le bloc visé,
+  **clic droit** ou `F` effacer, `1`/`2`/`3` ou molette pour bois/pierre/béton.
+- **Mobile/tablette** : joystick virtuel à gauche, glisser à droite pour regarder,
+  boutons **SAUT / POSER / EFFACER**, matériaux en bas de l'écran.
+- ⚠️ Ta **vie dépend de l'endroit où tu te tiens** à la fin de la construction :
+  mets-toi **dans** ton abri, sous le toit ! Dehors ou sur le toit, tu prends cher.
+  Tu peux monter sur tes blocs en sautant, mais pas quitter ta parcelle.
+  Ton adversaire te voit bouger et sauter en direct (et toi aussi).
+
 - **🌐 En ligne 1 contre 1** : crée un salon, envoie le code (5 lettres) ou le lien
   d'invitation (`?room=XXXXX`) à ton adversaire. La partie démarre automatiquement
   dès qu'il rejoint. Vous voyez vos abris se construire en direct.
@@ -40,9 +53,9 @@ Le total des 3 manches désigne le vainqueur. Revanche possible immédiatement.
   (mobile/tablette allégés), sons synthétisés WebAudio.
 - En ligne : Supabase Realtime (présence + broadcast), supabase-js `@2`.
   L'hôte génère la graine et la séquence de catastrophes ; les phases sont
-  pilotées par des horodatages partagés (rattrapage si un onglet passe en
-  arrière-plan) ; les poses de blocs sont diffusées en direct et les dégâts
+  pilotées par des horodatages partagés (rattrapage complet si un onglet passe en
+  arrière-plan) ; les poses de blocs et les positions des joueurs sont diffusées en direct, la grille finale + la position du joueur sont échangées et les dégâts
   sont calculés de façon **déterministe** (même graine + mêmes grilles =
   mêmes résultats des deux côtés).
 - `?test=1` : mode test discret (phases raccourcies), `?disaster=tsunami|tornado|quake|meteor`
-  force la catastrophe. Marqueur de version : `DESIGN_VERSION = "catastrophe-v1"`.
+  force la catastrophe. Marqueur de version : `DESIGN_VERSION = "catastrophe-v1.1"`.
